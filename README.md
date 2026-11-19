@@ -33,7 +33,11 @@ url = "https://raw.githubusercontent.com/<user>/<repo>/main/data/XAUUSDm_M1_2025
 df = pd.read_csv(url, parse_dates=["time_utc"])
 ```
 
-## Notes
+## Data check (2026-11-19)
 
-- Gaps are market closures (weekends, Christmas/New Year, Good Friday, US holiday early closes).
+- Every value matches the original export exactly; no duplicates, no NaN, no invalid OHLC, all timestamps on whole minutes.
+- Coverage ≈ 97–99% of trading minutes per full year.
+- Gaps are almost all normal closures: weekends, daily ~1h break, Christmas/New Year, Good Friday, US holiday early closes.
+- Real data holes (small): **2018-01-31 14:09 → 2018-02-02 12:59 (~47 h missing)**; a few 1–3 h holes on 2018-08-27, 2018-09-03, 2022-02-08, 2025-04-24, 2026-04-01.
+- `spread_points = 0` on 5,060 bars (mostly 2017 and 2019) — treat as missing.
 - 2026 spread is nearly constant at 240 points — likely a recorded/fixed value, not live spread.
