@@ -9,11 +9,11 @@ Usage:
 from pathlib import Path
 import pandas as pd
 
-YEARS = range(2017, 2027)
+YEARS = range(2016, 2027)
 LOCAL = Path(__file__).resolve().parent / "data"
 
 
-def load(start: int = 2017, end: int = 2026, base: str | None = None) -> pd.DataFrame:
+def load(start: int = 2016, end: int = 2026, base: str | None = None) -> pd.DataFrame:
     src = base.rstrip("/") if base else str(LOCAL)
     frames = [
         pd.read_csv(f"{src}/XAUUSDm_M1_{y}.csv.gz", parse_dates=["time_utc"])
