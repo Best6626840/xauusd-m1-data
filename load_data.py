@@ -4,7 +4,7 @@ Usage:
     from load_data import load
     df = load()                      # all years, from local ./data
     df = load(2024, 2026)            # 2024..2026 inclusive
-    df = load(base="https://raw.githubusercontent.com/<user>/<repo>/main/data")
+    df = load(base="https://raw.githubusercontent.com/Best6626840/xauusd-m1-data/main/data")
 """
 from pathlib import Path
 import pandas as pd
