@@ -1,11 +1,12 @@
 # XAUUSDm M1 data (Exness + Dukascopy backfill)
 
 1-minute XAUUSD bid bars. Exness (`XAUUSDm`, Standard account) from 2017-04-27 10:53 UTC,
-backfilled with Dukascopy data from 2016-01-03, and Exness data holes filled from Dukascopy.
+backfilled from 2011-01-14 with Dukascopy (plus a second feed for hours Dukascopy lacks), and Exness holes filled from Dukascopy.
+M1 only — resample to any higher timeframe.
 
-- **Period:** 2016-01-03 23:00 → 2026-11-19 15:46 (UTC)
-- **Rows:** 3,830,747 = 3,371,512 Exness + 459,235 Dukascopy
-- **Files:** `data/XAUUSDm_M1_<year>.csv.gz` — one gzip CSV per year (GitHub's 100 MB per-file limit)
+- **Period:** 2011-01-14 00:00 → 2026-11-19 15:46 (UTC)
+- **Rows:** 5,578,580 = 3,371,512 Exness + 2,207,068 backfill/fill (≈ 350k bars per full year, every year)
+- **Files:** `data/XAUUSDm_M1_<year>.csv.gz` — one gzip CSV per year, 2011–2026
 - **Source log:** `data/filled_bars.csv.gz` — `time_utc, source` for every non-Exness bar. Any bar not listed is Exness.
 
 ## Columns
@@ -14,7 +15,7 @@ backfilled with Dukascopy data from 2016-01-03, and Exness data holes filled fro
 |---|---|
 | `time_utc` | bar open time, UTC |
 | `open`, `high`, `low`, `close` | bid price, 3 decimals |
-| `tick_volume` | ticks in the bar (Dukascopy bars: scaled to Exness level) |
+| `tick_volume` | ticks in the bar (non-Exness bars: scaled to Exness level) |
 | `spread_points` | spread in points (1 point = $0.001; 240 = $0.24) |
 
 ## Load
@@ -22,16 +23,10 @@ backfilled with Dukascopy data from 2016-01-03, and Exness data holes filled fro
 ```python
 from load_data import load
 BASE = "https://raw.githubusercontent.com/Best6626840/xauusd-m1-data/main/data"
-df = load(base=BASE)              # all years 2016-2026
+df = load(base=BASE)              # all years 2011-2026
 df = load(2024, 2026, base=BASE)  # selected years
-```
-
-Or read one year directly:
-
-```python
-import pandas as pd
-url = "https://raw.githubusercontent.com/Best6626840/xauusd-m1-data/main/data/XAUUSDm_M1_2025.csv.gz"
-df = pd.read_csv(url, parse_dates=["time_utc"])
+m15 = df.resample("15min").agg({"open":"first","high":"max","low":"min","close":"last",
+                                "tick_volume":"sum","spread_points":"mean"}).dropna()
 ```
 
 Keep Exness bars only:
@@ -43,23 +38,32 @@ df = df[~df.index.isin(src.time_utc)]
 
 ## Sources
 
-| source code | what | used for |
-|---|---|---|
-| (not in log) | Exness `XAUUSDm` export | 2017-04-27 10:53 → 2026-11-19 |
-| `dukascopy_fxdata_ticks` | Dukascopy bid ticks → M1, [FX-Data/FX-Data-XAUUSD-DS](https://github.com/FX-Data/FX-Data-XAUUSD-DS) | 2016-01 → 2016-08 backfill; 2018-01-31 → 02-02 hole |
-| `dukascopy_dypoi_m1` | Dukascopy M1 bid, [Dypoi/XAUUSD_Dataset](https://github.com/Dypoi/XAUUSD_Dataset) | 2016-09 → 2017-04-27 10:52 backfill; other Exness holes |
+| source code | what | bars | used for |
+|---|---|---|---|
+| (not in log) | Exness `XAUUSDm` export | 3,371,512 | 2017-04-27 10:53 → 2026-11-19 |
+| `dukascopy_fxdata_ticks` | Dukascopy bid ticks → M1, [FX-Data/FX-Data-XAUUSD-DS](https://github.com/FX-Data/FX-Data-XAUUSD-DS) | 1,795,949 | 2011-05 → 2016-08 backfill; 2018-01-31 → 02-02 hole |
+| `dukascopy_dypoi_m1` | Dukascopy M1 bid, [Dypoi/XAUUSD_Dataset](https://github.com/Dypoi/XAUUSD_Dataset) | 230,476 | 2016-09 → 2017-04-27 10:52; other Exness holes |
+| `parshant_m1` | M1 from [parshant65-lang 2010–2014](https://github.com/parshant65-lang/Gold-XAUUSD-1m-2010-2014-Historical-Data) / [2015–2019](https://github.com/parshant65-lang/Gold-XAUUSD-1m-2015-2019-Historical-Data) | 180,643 | 2011-01-14 → 2011-05-10, and every UTC hour Dukascopy lacks (00:00–00:59 daily) up to 2016-08 |
 
-The two Dukascopy sources match each other exactly (Sep 2016 overlap: offset 0.000, return correlation 1.000).
+## How the 2011 → 2017-04 backfill was made
 
-## How the 2016 → 2017-04 backfill was made
-
-- **Price:** Dukascopy bid + (−$0.006), the median Exness−Dukascopy close difference in May 2017 (median abs. deviation $0.03).
-- **Session:** bars removed when Exness is closed — Mon–Thu 17:00–18:00 New York (daily break), Friday ≥ 17:00 NY
-  to Sunday 18:00 NY, Good Friday, and US holiday early closes after 13:30 NY.
-- **tick_volume:** scaled by the Exness/Dukascopy ratio measured in May 2017.
+- **Dukascopy is primary.** FX-Data has no 00:00–00:59 UTC file on any day; those hours (and Jan–May 2011, before FX-Data starts)
+  come from `parshant_m1`.
+- **parshant time fix:** its `datetime_utc` is really MT server time (GMT+2 / GMT+3 on EU summer time). Converted to UTC with the
+  EU DST rule — this was verified against Dukascopy (US rule failed in March/October; EU rule: monthly 1-min return correlation median 0.98).
+- **parshant quality gate (per day):** kept only days with ≥ 300 bars and, where Dukascopy overlaps, median abs. deviation ≤ $0.25.
+  32 thin days dropped (e.g. 2011-01-03 → 01-13, 2012-03-06 → 03-22). Each day's prices shifted by that day's median
+  parshant−Dukascopy difference (nearest good days if no overlap). Typical day: offset $0.02–0.10, MAD $0.01–0.05.
+- **Exness level:** Dukascopy bid + (−$0.006), the median Exness−Dukascopy difference in May 2017 (MAD $0.03).
+- **Session:** bars removed when Exness is closed — Mon–Thu 17:00–18:00 New York (daily break), Friday ≥ 17:00 NY to Sunday 18:00 NY,
+  Good Friday, Dec 25, Jan 1, and US holiday early closes after 13:30 NY.
+- **tick_volume:** scaled to Exness level (Exness/Dukascopy ticks ratio from May 2017; parshant volume → Dukascopy ticks per year).
 - **spread_points:** no Exness spread exists before 2017-04, so each bar gets the Exness median for its UTC hour in May–Jun 2017 (229–276).
-- **Known gap:** 2016-01 → 2016-08 has **no 00:00–00:59 UTC bars on any day** (that hour is missing from the FX-Data tick source).
-  From 2016-09 onward every trading hour is present.
+- **Checks:** no duplicates / NaN / invalid OHLC; every UTC trading hour populated in every year; price at source switches
+  continuous (median |open − prev close| $0.03 vs $0.015 within one source); 1-minute moves > 1% all match known news
+  (NFP, FOMC, 2013-04-15 crash, 2015-07-20 flash crash).
+- **Remaining small gaps:** 2011-01-14 starts mid-day; 2011-04-19/20/21/25/26 and 2011-05-10 00:00–08:59 are thin or empty
+  (neither source has them).
 
 ## Exness hole filling (2017-04-27 onward)
 
@@ -72,3 +76,4 @@ Filled: 2018-01-31 → 02-02 (~47 h), plus 22 shorter holes (10–182 min) in 20
 
 - `spread_points = 0` on 5,060 Exness bars (mostly 2017 and 2019) — treat as missing.
 - 2026 Exness spread is nearly constant at 240 points — likely a recorded/fixed value, not live spread.
+- `tick_volume` before 2017-04 is a scaled estimate; compare volume across eras with care.
