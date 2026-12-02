@@ -1,0 +1,68 @@
+name: Exness ticks -> M1
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "probe = check which months exist | build = download & build M1"
+        type: choice
+        options: [probe, build]
+        default: probe
+      symbol:
+        description: "Exness symbol (Standard account = XAUUSDm)"
+        default: XAUUSDm
+      start:
+        description: "build: first month YYYY-MM"
+        default: "2024-01"
+      end:
+        description: "build: last month YYYY-MM"
+        default: "2024-01"
+      force:
+        description: "rebuild months that already exist"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 3 3 * *"   # 03:17 UTC on the 3rd of every month -> builds previous month
+
+permissions:
+  contents: write
+
+concurrency:
+  group: exness-ticks
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest        # standard runner = free on public repos
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas
+
+      - name: Probe available months
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'probe'
+        run: python scripts/exness_ticks_to_m1.py probe --symbol "${{ inputs.symbol }}"
+
+      - name: Build requested range
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'build'
+        run: |
+          python scripts/exness_ticks_to_m1.py build --symbol "${{ inputs.symbol }}" \
+            --start "${{ inputs.start }}" --end "${{ inputs.end }}" ${{ inputs.force && '--force' || '' }}
+
+      - name: Build last month (scheduled)
+        if: github.event_name == 'schedule'
+        run: python scripts/exness_ticks_to_m1.py build --symbol XAUUSDm --last-month
+
+      - name: Commit results
+        if: always() && (github.event_name == 'schedule' || inputs.mode == 'build')
+        run: |
+          git config user.name  "github-actions"
+          git config user.email "actions@github.com"
+          git add data_exness || true
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "Exness ticks -> M1: ${{ inputs.start || 'last month' }}..${{ inputs.end || '' }}"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 10; done
+          exit 1

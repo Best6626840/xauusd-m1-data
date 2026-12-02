@@ -77,3 +77,12 @@ Filled: 2018-01-31 → 02-02 (~47 h), plus 22 shorter holes (10–182 min) in 20
 - `spread_points = 0` on 5,060 Exness bars (mostly 2017 and 2019) — treat as missing.
 - 2026 Exness spread is nearly constant at 240 points — likely a recorded/fixed value, not live spread.
 - `tick_volume` before 2017-04 is a scaled estimate; compare volume across eras with care.
+
+## Exness tick-built M1 (`data_exness/`, work in progress)
+
+Built by `.github/workflows/exness-ticks.yml` + `scripts/exness_ticks_to_m1.py` from Exness public tick history
+(`https://ticks.ex2archive.com/ticks/XAUUSDm/YYYY/MM/Exness_XAUUSDm_YYYY_MM.zip`).
+Files: `data_exness/<year>/XAUUSDm_M1_<year>_<mm>.csv.gz` — `time_utc, open, high, low, close` (bid),
+`tick_volume` (ticks per minute), `spread_avg, spread_min, spread_max` (points, 1 point = $0.001).
+Per-month checks are logged in `data_exness/build_log.jsonl`. Kept separate from `data/` until validated.
+Run from the Actions tab: mode `probe` (which months exist) or `build` (month range). Scheduled monthly on the 3rd.
