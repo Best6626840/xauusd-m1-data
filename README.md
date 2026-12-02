@@ -86,3 +86,13 @@ Files: `data_exness/<year>/XAUUSDm_M1_<year>_<mm>.csv.gz` — `time_utc, open, h
 `tick_volume` (ticks per minute), `spread_avg, spread_min, spread_max` (points, 1 point = $0.001).
 Per-month checks are logged in `data_exness/build_log.jsonl`. Kept separate from `data/` until validated.
 Run from the Actions tab: mode `probe` (which months exist) or `build` (month range). Scheduled monthly on the 3rd.
+
+## Dukascopy 2011 → 2015-08, calibrated to Exness (`data_dukascopy_adj/`, work in progress)
+
+Exness tick history starts 2015-08-10, so earlier bars come from Dukascopy ticks
+(`.github/workflows/dukascopy-calibrated.yml`, `scripts/dukascopy_ticks_to_m1.py`, `scripts/calibrate_dukascopy.py`).
+- `data_dukascopy_raw/` — Dukascopy M1 built from ticks, same columns as `data_exness/` (unadjusted, 2011–2016).
+- `data_dukascopy_adj/` — bars before 2015-08-10 adjusted to Exness using the 2015-08..2016-12 overlap:
+  minutes Exness does not trade removed, constant price offset, spread and tick_volume quantile-mapped per UTC hour.
+  Fit on 2015-08..2016-06, scored on held-out 2016-07..2016-12: see `data_dukascopy_adj/calibration_report.md`.
+- Assumption: Exness trading hours and spread behaviour in 2011–2015 resembled 2015–2016. Treat as simulated Exness.
