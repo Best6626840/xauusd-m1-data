@@ -108,7 +108,7 @@ def checks(bars):
         "dup_times": int(bars.time_utc.duplicated().sum()),
         "bad_ohlc": bad_ohlc,
         "neg_spread": int((bars.spread_min < 0).sum()),
-        "weekend_bars": int((bars.time_utc.dt.dayofweek == 5).sum()),
+        "weekend_bars": int((bars.time_utc.dt.day_of_week == 5).sum()),
         "spread_median": float(bars.spread_avg.median()) if len(bars) else None,
     }
 
