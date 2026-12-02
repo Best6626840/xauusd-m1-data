@@ -1,0 +1,12 @@
+{"month": "2016-01", "status": "error", "error": "https://datafeed.dukascopy.com/datafeed/XAUUSD/2016/00/04/00h_ticks.bi5: HTTP Error 503: Service Unavailable", "run_at": "2026-12-02T19:48:35+00:00"}
+{"month": "2016-02", "status": "error", "error": "https://datafeed.dukascopy.com/datafeed/XAUUSD/2016/01/04/07h_ticks.bi5: HTTP Error 503: Service Unavailable", "run_at": "2026-12-02T20:04:57+00:00"}
+{"month": "2016-03", "status": "error", "error": "https://datafeed.dukascopy.com/datafeed/XAUUSD/2016/02/01/17h_ticks.bi5: HTTP Error 503: Service Unavailable", "run_at": "2026-12-02T20:13:33+00:00"}
+{"month": "2016-04", "status": "error", "error": "https://datafeed.dukascopy.com/datafeed/XAUUSD/2016/03/01/13h_ticks.bi5: HTTP Error 503: Service Unavailable", "run_at": "2026-12-02T20:21:19+00:00"}
+{"month": "2016-05", "status": "error", "error": "https://datafeed.dukascopy.com/datafeed/XAUUSD/2016/04/02/23h_ticks.bi5: HTTP Error 503: Service Unavailable", "run_at": "2026-12-02T20:29:58+00:00"}
+{"month": "2016-06", "status": "error", "error": "https://datafeed.dukascopy.com/datafeed/XAUUSD/2016/05/01/10h_ticks.bi5: HTTP Error 503: Service Unavailable", "run_at": "2026-12-02T20:38:03+00:00"}
+{"month": "2016-07", "status": "error", "error": "https://datafeed.dukascopy.com/datafeed/XAUUSD/2016/06/04/06h_ticks.bi5: HTTP Error 503: Service Unavailable", "run_at": "2026-12-02T20:45:46+00:00"}
+{"month": "2016-08", "status": "error", "error": "https://datafeed.dukascopy.com/datafeed/XAUUSD/2016/07/01/17h_ticks.bi5: HTTP Error 503: Service Unavailable", "run_at": "2026-12-02T20:53:05+00:00"}
+{"month": "2016-09", "status": "error", "error": "https://datafeed.dukascopy.com/datafeed/XAUUSD/2016/08/01/03h_ticks.bi5: <urlopen error timed out>", "run_at": "2026-12-02T20:57:04+00:00"}
+{"month": "2016-10", "status": "error", "error": "https://datafeed.dukascopy.com/datafeed/XAUUSD/2016/09/05/19h_ticks.bi5: HTTP Error 503: Service Unavailable", "run_at": "2026-12-02T21:09:50+00:00"}
+{"month": "2016-11", "status": "error", "error": "https://datafeed.dukascopy.com/datafeed/XAUUSD/2016/10/02/20h_ticks.bi5: HTTP Error 503: Service Unavailable", "run_at": "2026-12-02T21:18:59+00:00"}
+{"month": "2016-12", "status": "error", "error": "https://datafeed.dukascopy.com/datafeed/XAUUSD/2016/11/01/15h_ticks.bi5: HTTP Error 503: Service Unavailable", "run_at": "2026-12-02T21:27:07+00:00"}
