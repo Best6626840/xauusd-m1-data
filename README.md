@@ -87,12 +87,17 @@ Files: `data_exness/<year>/XAUUSDm_M1_<year>_<mm>.csv.gz` — `time_utc, open, h
 Per-month checks are logged in `data_exness/build_log.jsonl`. Kept separate from `data/` until validated.
 Run from the Actions tab: mode `probe` (which months exist) or `build` (month range). Scheduled monthly on the 3rd.
 
-## Dukascopy 2011 → 2015-08, calibrated to Exness (`data_dukascopy_adj/`, work in progress)
+## 2011 → 2015-08-09: simulated Exness from Dukascopy (`data_dukascopy_adj/`)
 
-Exness tick history starts 2015-08-10, so earlier bars come from Dukascopy ticks
-(`.github/workflows/dukascopy-calibrated.yml`, `scripts/dukascopy_ticks_to_m1.py`, `scripts/calibrate_dukascopy.py`).
-- `data_dukascopy_raw/` — Dukascopy M1 built from ticks, same columns as `data_exness/` (unadjusted, 2011–2016).
+Exness tick history starts 2015-08-10, so earlier bars are **simulated Exness**, built from Dukascopy
+(`.github/workflows/dukascopy-calibrated.yml`, `scripts/dukascopy_m1_bidask_to_raw.py`, `scripts/calibrate_dukascopy.py`).
+- `data_dukascopy_raw/` — Dukascopy M1 2011–2016, unadjusted. Source: Dukascopy M1 BID+ASK candles mirrored at
+  github.com/tradesensedev/dukascopy-data (Dukascopy's tick feed returns 503 to GitHub runners).
+  BID OHLC is exact; `spread_*` are proxies from ask−bid at O/H/L/C; `tick_volume` is a proxy (traded volume × 1e5).
 - `data_dukascopy_adj/` — bars before 2015-08-10 adjusted to Exness using the 2015-08..2016-12 overlap:
   minutes Exness does not trade removed, constant price offset, spread and tick_volume quantile-mapped per UTC hour.
-  Fit on 2015-08..2016-06, scored on held-out 2016-07..2016-12: see `data_dukascopy_adj/calibration_report.md`.
-- Assumption: Exness trading hours and spread behaviour in 2011–2015 resembled 2015–2016. Treat as simulated Exness.
+- Validation (fit 2015-08..2016-06, scored on held-out 2016-07..2016-12 vs real Exness): close |diff| median
+  0.105 → 0.036 $, hourly spread error 211 → 70 pts, tick_volume median 3930 → 55 (Exness 52).
+  Exness raised its spread in 2016-07 (≈430 → 485 pts), which no Dukascopy-based model can foresee:
+  2011–2015 spreads sit at Exness 2015–16 levels and are estimates. Full report: `data_dukascopy_adj/calibration_report.md`.
+- Backtests: judge on 2015-08+ (real Exness); use 2011–2015-07 as a robustness check only.

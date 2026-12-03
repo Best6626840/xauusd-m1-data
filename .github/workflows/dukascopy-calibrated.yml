@@ -1,11 +1,14 @@
-name: Dukascopy ticks -> M1 (calibrated to Exness)
+name: Dukascopy M1 (calibrated to Exness)
 
 on:
   workflow_dispatch:
     inputs:
-      years:
-        description: "Years to download (JSON list). Must include the overlap with Exness (2015, 2016)"
-        default: "[2016, 2015, 2014, 2013, 2012, 2011]"   # overlap years first
+      first_year:
+        description: "First year"
+        default: "2011"
+      last_year:
+        description: "Last year (must cover the Exness overlap, 2016)"
+        default: "2016"
       train:
         description: "Calibration train months"
         default: "2015-08:2016-06"
@@ -26,33 +29,27 @@ concurrency:
 
 jobs:
   download:
+    # Dukascopy's tick feed answers 503 to GitHub runners, so use the Dukascopy M1 bid/ask mirror
+    # (github.com/tradesensedev/dukascopy-data). scripts/dukascopy_ticks_to_m1.py is kept for local use.
     if: ${{ !inputs.skip_download }}
     runs-on: ubuntu-latest          # standard runner = free on public repos
-    timeout-minutes: 300
-    strategy:
-      fail-fast: false
-      max-parallel: 1             # one year at a time: Dukascopy throttles (503) on parallel load
-      matrix:
-        year: ${{ fromJSON(inputs.years) }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install pandas numpy
-      - name: Download ${{ matrix.year }}
-        timeout-minutes: 280
-        run: python scripts/dukascopy_ticks_to_m1.py --year ${{ matrix.year }} --threads 2
-      - name: Commit ${{ matrix.year }}
-        if: always()
+      - name: Build raw Dukascopy M1 (bid/ask candles)
+        run: python scripts/dukascopy_m1_bidask_to_raw.py --years ${{ inputs.first_year }} ${{ inputs.last_year }}
+      - name: Commit
         run: |
           git config user.name  "github-actions"
           git config user.email "actions@github.com"
-          mv data_dukascopy_raw/build_log.jsonl data_dukascopy_raw/build_log_${{ matrix.year }}.jsonl 2>/dev/null || true
-          git add data_dukascopy_raw || true
+          git add data_dukascopy_raw
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
-          git commit -m "Dukascopy ticks -> M1 raw: ${{ matrix.year }}"
-          for i in 1 2 3 4 5 6; do git pull --rebase && git push && exit 0; sleep $((RANDOM % 20 + 10)); done
+          git commit -m "Dukascopy M1 raw ${{ inputs.first_year }}-${{ inputs.last_year }}"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 15; done
           exit 1
 
   calibrate:
