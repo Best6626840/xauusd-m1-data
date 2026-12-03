@@ -12,7 +12,7 @@ Usage:
   python scripts/dukascopy_ticks_to_m1.py --year 2012
   python scripts/dukascopy_ticks_to_m1.py --start 2011-01 --end 2011-03
 """
-import argparse, json, lzma, os, sys, time
+import argparse, json, lzma, os, random, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import urllib.request, urllib.error
@@ -26,23 +26,27 @@ DIV = 1000.0          # Dukascopy stores XAUUSD prices as integer * 1000
 POINT = 0.001
 OUT_DIR = "data_dukascopy_raw"
 LOG = os.path.join(OUT_DIR, "build_log.jsonl")
+PAUSE = 0.25          # seconds between requests per thread
 UA = {"User-Agent": "Mozilla/5.0 (xauusd-m1-data builder)"}
 REC = np.dtype([("ms", ">u4"), ("ask", ">u4"), ("bid", ">u4"), ("av", ">f4"), ("bv", ">f4")])
 
 
-def fetch(url, tries=6):
+def fetch(url, tries=10):
+    """Polite download: 404 = no data; 503/429/timeouts = back off (up to 5 min) and retry."""
     err = None
     for t in range(tries):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
-                return r.read()
+                data = r.read()
+            time.sleep(PAUSE)
+            return data
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return b""
             err = e
         except Exception as e:
             err = e
-        time.sleep(3 * (t + 1))
+        time.sleep(min(300, 5 * 2 ** t) + random.uniform(0, 5))
     raise RuntimeError(f"{url}: {err}")
 
 
@@ -68,16 +72,32 @@ def market_hours(y, m):
 
 
 def month_ticks(y, m, threads):
+    """Download every hour of the month. Failed hours get a slow second pass; any still failing
+    are reported (not fatal) so one bad hour never throws away a whole month."""
     hours = list(market_hours(y, m))
-    urls = [URL.format(s=SYMBOL, y=h.year, m0=h.month - 1, d=h.day, h=h.hour) for h in hours]
+    url = lambda h: URL.format(s=SYMBOL, y=h.year, m0=h.month - 1, d=h.day, h=h.hour)
+
+    def safe(h):
+        try:
+            return h, fetch(url(h)), None
+        except Exception as e:
+            return h, None, str(e)
+
     with ThreadPoolExecutor(threads) as ex:
-        raws = list(ex.map(fetch, urls))
-    parts = [decode(r, h) for r, h in zip(raws, hours)]
+        res = list(ex.map(safe, hours))
+    failed = [h for h, raw, e in res if e]
+    if failed:
+        print(f"  {len(failed)} hours failed, slow retry after 120 s", flush=True)
+        time.sleep(120)
+        again = {h: safe(h) for h in failed}
+        res = [again.get(h, (h, raw, e)) if e else (h, raw, e) for h, raw, e in res]
+    missing = [h.strftime("%Y-%m-%d %H:00") for h, raw, e in res if e]
+    parts = [decode(raw, h) for h, raw, e in res if not e]
     parts = [p for p in parts if p is not None]
     if not parts:
-        return None, len(hours), 0
+        return None, len(hours), 0, missing
     df = pd.concat(parts, ignore_index=True).sort_values("t", kind="stable")
-    return df, len(hours), len(parts)
+    return df, len(hours), len(parts), missing
 
 
 def to_m1(df):
@@ -110,7 +130,7 @@ def months(start, end):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--year", type=int); p.add_argument("--start"); p.add_argument("--end")
-    p.add_argument("--threads", type=int, default=4); p.add_argument("--force", action="store_true")
+    p.add_argument("--threads", type=int, default=2); p.add_argument("--force", action="store_true")
     a = p.parse_args()
     if a.year:
         a.start, a.end = f"{a.year}-01", f"{a.year}-12"
@@ -121,7 +141,7 @@ def main():
             print(f"{y}-{m:02d}: exists, skip", flush=True); continue
         t0 = time.time()
         try:
-            ticks, nh, nh_data = month_ticks(y, m, a.threads)
+            ticks, nh, nh_data, missing = month_ticks(y, m, a.threads)
             if ticks is None:
                 print(f"{y}-{m:02d}: no data", flush=True); log({"month": f"{y}-{m:02d}", "status": "missing"}); continue
             med = float(ticks.bid.median())
@@ -133,7 +153,7 @@ def main():
             rec = {"month": f"{y}-{m:02d}", "status": "ok", "ticks": len(ticks), "bars": len(bars),
                    "hours_requested": nh, "hours_with_ticks": nh_data,
                    "first": str(bars.time_utc.min()), "last": str(bars.time_utc.max()),
-                   "price_median": round(med, 2), "spread_median": float(bars.spread_min.median()),
+                   "price_median": round(med, 2), "failed_hours": missing, "spread_median": float(bars.spread_min.median()),
                    "secs": round(time.time() - t0)}
             print(f"{y}-{m:02d}: {rec}", flush=True); log(rec)
         except Exception as e:

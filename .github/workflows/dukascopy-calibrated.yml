@@ -5,7 +5,7 @@ on:
     inputs:
       years:
         description: "Years to download (JSON list). Must include the overlap with Exness (2015, 2016)"
-        default: "[2011, 2012, 2013, 2014, 2015, 2016]"
+        default: "[2016, 2015, 2014, 2013, 2012, 2011]"   # overlap years first
       train:
         description: "Calibration train months"
         default: "2015-08:2016-06"
@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 300
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 1             # one year at a time: Dukascopy throttles (503) on parallel load
       matrix:
         year: ${{ fromJSON(inputs.years) }}
     steps:
@@ -41,7 +41,8 @@ jobs:
           python-version: "3.12"
       - run: pip install pandas numpy
       - name: Download ${{ matrix.year }}
-        run: python scripts/dukascopy_ticks_to_m1.py --year ${{ matrix.year }} --threads 4
+        timeout-minutes: 280
+        run: python scripts/dukascopy_ticks_to_m1.py --year ${{ matrix.year }} --threads 2
       - name: Commit ${{ matrix.year }}
         if: always()
         run: |
