@@ -12,7 +12,7 @@ Simulated bars also get the Exness holiday calendar (observed on Exness 2015-202
   - US holidays (MLK, Presidents, Memorial, Independence, Labor, Thanksgiving): no bars 13:30-18:00 New York
   - Day after Thanksgiving: closed after 13:45 New York; Dec 24: closed after 12:15 New York
 """
-import glob, os
+import glob, gzip, os
 from datetime import date, timedelta
 
 import pandas as pd
@@ -68,6 +68,19 @@ def holiday_mask(t):
     return drop
 
 
+def write_if_changed(df, path):
+    """Write gzip CSV only when the content differs (gzip bytes vary by zlib version / mtime,
+    so rewriting identical data would add ~100 MB of git history every month)."""
+    text = df.to_csv(index=False, float_format="%.3f").encode()
+    if os.path.exists(path):
+        with gzip.open(path, "rb") as f:
+            if f.read() == text:
+                return False
+    with open(path, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as f:
+        f.write(text)
+    return True
+
+
 def read(pattern):
     fs = sorted(glob.glob(pattern))
     return pd.concat([pd.read_csv(f, parse_dates=["time_utc"]) for f in fs], ignore_index=True) if fs else pd.DataFrame()
@@ -87,10 +100,11 @@ def main():
     df["spread_points"] = df.spread_points.round().astype(int)
     df["spread_max"] = df.spread_max.round().astype(int)
     os.makedirs(OUT, exist_ok=True)
-    for y, g in df.groupby(df.time_utc.dt.year):
-        g.to_csv(os.path.join(OUT, f"XAUUSDm_M1_{y}.csv.gz"), index=False, compression="gzip", float_format="%.3f")
-    df.loc[df.source != "exness", ["time_utc", "source"]].to_csv(
-        os.path.join(OUT, "filled_bars.csv.gz"), index=False, compression="gzip")
+    changed = [y for y, g in df.groupby(df.time_utc.dt.year)
+               if write_if_changed(g, os.path.join(OUT, f"XAUUSDm_M1_{y}.csv.gz"))]
+    if write_if_changed(df.loc[df.source != "exness", ["time_utc", "source"]], os.path.join(OUT, "filled_bars.csv.gz")):
+        changed.append("filled_bars")
+    print("files rewritten:", changed or "none")
     s = df.groupby([df.time_utc.dt.year, "source"]).size().unstack(fill_value=0)
     print(s.to_string())
     print(f"total {len(df):,} bars  {df.time_utc.min()} -> {df.time_utc.max()}  exness starts {ex_start}")
