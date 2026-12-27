@@ -1,0 +1,57 @@
+name: Portfolio markets -> M1
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [portfolio-markets]
+    paths: [scripts/portfolio_m1.py, .github/workflows/portfolio-m1.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: portfolio-m1
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {sym: XAGUSDm, duka: XAGUSD}
+          - {sym: EURUSDm, duka: EURUSD}
+          - {sym: EURJPYm, duka: EURJPY}
+          - {sym: GBPJPYm, duka: GBPJPY}
+          - {sym: US500m,  duka: US500}
+          - {sym: USTECm,  duka: US100}
+          - {sym: JP225m,  duka: JP225}
+    steps:
+      - uses: actions/checkout@v5
+        with: {sparse-checkout: scripts}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12"}
+      - run: pip install pandas numpy
+      - run: python scripts/portfolio_m1.py ${{ matrix.sym }} ${{ matrix.duka }}
+      - uses: actions/upload-artifact@v4
+        with: {name: "m1-${{ matrix.sym }}", path: markets, retention-days: 5}
+
+  commit:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: {pattern: "m1-*", merge-multiple: true, path: markets}
+      - name: Commit
+        run: |
+          git config user.name  "github-actions"
+          git config user.email "actions@github.com"
+          git add markets
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "PortV41 markets: M1 bars from Exness ticks (Dukascopy before that)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 15; done
+          exit 1
