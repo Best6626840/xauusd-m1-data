@@ -41,10 +41,10 @@ def digits_of(x):
     return 6
 
 
-def exness(sym):
+def exness(sym, first=MONTH_MIN):
     out, log, digs = [], [], []
     now = datetime.now(timezone.utc)
-    for y, m in months(MONTH_MIN, f"{now.year}-{now.month:02d}"):
+    for y, m in months(first, f"{now.year}-{now.month:02d}"):
         raw = download(url_for(sym, y, m))
         parts = []
         if raw is not None:
@@ -98,8 +98,9 @@ def dukascopy(s, y0, end):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("symbol"); p.add_argument("duka"); p.add_argument("--from-year", type=int, default=2010)
+    p.add_argument("--only-month", help="YYYY-MM = the running month: write only that month to {SYM}_M1_YYYY_MM.csv.gz (used for XAUUSDm, whose main data is in data/)")
     a = p.parse_args()
-    e, log, dg = exness(a.symbol)
+    e, log, dg = exness(a.symbol, a.only_month or MONTH_MIN)
     if e is None:
         print("NO EXNESS DATA for", a.symbol); sys.exit(1)
     e["source"] = "exness"
@@ -121,6 +122,7 @@ def main():
     out = f"markets/{a.symbol}"
     os.makedirs(out, exist_ok=True)
     for y, g in e.groupby(e.index.year):
+        y = a.only_month.replace("-", "_") if a.only_month else y
         g = g.reset_index()
         for c in ("open", "high", "low", "close"):
             g[c] = g[c].map(lambda v: f"{v:.{dg}f}")

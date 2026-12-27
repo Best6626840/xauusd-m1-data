@@ -78,3 +78,22 @@ Good Friday, Dec 25, Jan 1 (and Monday substitutes) closed until 23:00 UTC; US h
 day after Thanksgiving closed after 13:45 NY; Dec 24 after 12:15 NY. 2,943 simulated bars removed.
 
 Old dataset (MT5 export + Dukascopy/parshant backfill): `data_legacy/`.
+
+## Other markets for the PortV41 EA (`markets/`)
+
+M1 **bid** bars, UTC, same columns as `data/`: `markets/<SYM>/<SYM>_M1_<year>.csv.gz`, one `meta.json` per market
+(digits, point, checks and tick count per month).
+
+| symbol | point | `source=exness` (real ticks) from | `source=dukascopy` from |
+|---|---|---|---|
+| XAGUSDm | 0.001 | 2015-08-10 | 2010-01 |
+| EURUSDm | 0.00001 | 2015-08-10 | 2010-01 |
+| EURJPYm, GBPJPYm | 0.001 | 2015-08-10 | 2010-01 |
+| US500m, USTECm | 0.01 | 2019-08-04 | 2011-09-19 |
+| JP225m | 0.1 | 2019-08-04 | 2011-09-19 |
+
+- Built by `.github/workflows/portfolio-m1.yml` + `scripts/portfolio_m1.py`, run by hand from the Actions tab (no schedule).
+- `spread_*` are in points of that market: price units = `spread_avg * point`.
+- `dukascopy` bars are real Dukascopy prices, **not** adjusted to Exness: spreads are tighter, `tick_volume` is 0. Use them as a robustness check.
+  The indices have a hole 2013-02-22 to 2013-05-22.
+- `markets/XAUUSDm/XAUUSDm_M1_<year>_<month>.csv.gz` is gold for the running month only; use `data/` for everything before.

@@ -2,9 +2,12 @@ name: Portfolio markets -> M1
 
 on:
   workflow_dispatch:
-  push:
-    branches: [portfolio-markets]
-    paths: [scripts/portfolio_m1.py, .github/workflows/portfolio-m1.yml]
+    inputs:
+      what:
+        description: "gold-running-month = XAUUSDm of this month only | all = rebuild the seven markets"
+        type: choice
+        options: [gold-running-month, all]
+        default: gold-running-month
 
 permissions:
   contents: write
@@ -14,7 +17,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  gold:
+    if: ${{ inputs.what == 'gold-running-month' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: {sparse-checkout: scripts}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12"}
+      - run: pip install pandas numpy
+      - run: python scripts/portfolio_m1.py XAUUSDm - --only-month $(date -u +%Y-%m)
+      - uses: actions/upload-artifact@v4
+        with: {name: "m1-XAUUSDm", path: markets, retention-days: 5}
+
   build:
+    if: ${{ inputs.what == 'all' }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
@@ -39,7 +57,7 @@ jobs:
         with: {name: "m1-${{ matrix.sym }}", path: markets, retention-days: 5}
 
   commit:
-    needs: build
+    needs: [gold, build]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
