@@ -1,0 +1,25 @@
+{
+ "symbol": "XAUUSDm",
+ "digits": 3,
+ "point": 0.001,
+ "bars": 24548,
+ "bars_exness": 24548,
+ "first": "2026-12-01 00:00:00",
+ "first_exness": "2026-12-01 00:00:00",
+ "last": "2026-12-24 18:44:00",
+ "bad_ohlc": 0,
+ "negative_spread": 0,
+ "duplicate_times": 0,
+ "built": "2026-12-27T08:19:15+00:00",
+ "months": [
+  {
+   "month": "2026-12",
+   "status": "ok",
+   "ticks": 6544813,
+   "bars": 24548,
+   "digits": 3,
+   "first": "2026-12-01 00:00:00",
+   "last": "2026-12-24 18:44:00"
+  }
+ ]
+}
