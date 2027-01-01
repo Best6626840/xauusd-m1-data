@@ -1,0 +1,29 @@
+name: Probe spreads of cent and standard symbols
+on:
+  push:
+    branches: [data/new-markets]
+    paths: [.github/workflows/cent-spread-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: {sparse-checkout: scripts}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12"}
+      - run: pip install pandas numpy
+      - run: |
+          cd scripts && python - <<'P'
+          from exness_ticks_to_m1 import download, ticks_from_zip, url_for
+          for s in "XAUUSD XAGUSD BTCUSD ETHUSD USOIL UKOIL US500 USTEC US30 EURUSD GBPUSD USDJPY EURCHF AUDCAD GBPNZD".split():
+              for x in ("m","c"):
+                  try:
+                      r=download(url_for(s+x,2022,11))
+                      if r is None: print("SPREAD",s+x,"none",flush=True); continue
+                      t=ticks_from_zip(r); q=(t.ask-t.bid)/t.bid*1e4
+                      print("SPREAD",s+x,len(t),"mean_bp",round(q.mean(),3),"median_bp",round(q.median(),3),flush=True)
+                  except Exception as e: print("SPREAD",s+x,"error",e,flush=True)
+          P
