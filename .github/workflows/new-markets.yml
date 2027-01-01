@@ -1,0 +1,78 @@
+name: New markets -> M1 (release files)
+
+# Exness tick history -> M1 bars for markets that are not in markets/ yet. Same columns as markets/.
+# Results are stored as files of the release "m1-markets" (not in git, they are too large).
+# Each market gives two files: <SYM>_to2022.tar and <SYM>_from2023.tar (the second one is the sealed exam for FX).
+on:
+  workflow_dispatch:
+  push:
+    branches: [data/new-markets]
+    paths: [.github/workflows/new-markets.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: new-markets
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the release once
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release view m1-markets -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create m1-markets -R "$GITHUB_REPOSITORY" --latest=false \
+            --title "M1 bars: more Exness markets" --notes "Built by .github/workflows/new-markets.yml. Bid prices, UTC, same columns as markets/."
+
+  build:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false            # a market that Exness does not publish fails alone
+      matrix:
+        include:
+          - {sym: BTCUSDm, duka: "-"}
+          - {sym: ETHUSDm, duka: "-"}
+          - {sym: USOILm, duka: "-"}
+          - {sym: UKOILm, duka: "-"}
+          - {sym: XNGUSDm, duka: "-"}
+          - {sym: US30m, duka: "-"}
+          - {sym: DE30m, duka: "-"}
+          - {sym: HK50m, duka: "-"}
+          - {sym: USDJPYm, duka: USDJPY}
+          - {sym: GBPUSDm, duka: GBPUSD}
+          - {sym: USDCADm, duka: USDCAD}
+          - {sym: USDCHFm, duka: USDCHF}
+          - {sym: EURGBPm, duka: EURGBP}
+          - {sym: EURCHFm, duka: EURCHF}
+          - {sym: AUDUSDm, duka: AUDUSD}
+          - {sym: NZDUSDm, duka: NZDUSD}
+          - {sym: EURAUDm, duka: EURAUD}
+          - {sym: AUDCHFm, duka: AUDCHF}
+          - {sym: GBPNZDm, duka: GBPNZD}
+          - {sym: GBPCHFm, duka: GBPCHF}
+          - {sym: NZDCHFm, duka: NZDCHF}
+          - {sym: CADCHFm, duka: CADCHF}
+          - {sym: EURNZDm, duka: EURNZD}
+          - {sym: NZDCADm, duka: NZDCAD}
+          - {sym: AUDNZDm, duka: AUDNZD}
+          - {sym: AUDCADm, duka: AUDCAD}
+    steps:
+      - uses: actions/checkout@v5
+        with: {sparse-checkout: scripts}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12"}
+      - run: pip install pandas numpy
+      - run: python scripts/portfolio_m1.py ${{ matrix.sym }} ${{ matrix.duka }} --from-year 2011
+      - name: Store in the release
+        env: {GH_TOKEN: "${{ github.token }}", S: "${{ matrix.sym }}"}
+        run: |
+          cd "markets/$S"
+          early=$(ls ${S}_M1_*.csv.gz | awk -F'[_.]' '$3<=2022'); late=$(ls ${S}_M1_*.csv.gz | awk -F'[_.]' '$3>=2023')
+          [ -n "$early" ] && tar cf "${S}_to2022.tar" meta.json $early
+          [ -n "$late" ] && tar cf "${S}_from2023.tar" meta.json $late
+          for i in 1 2 3; do gh release upload m1-markets ${S}_*.tar --clobber -R "$GITHUB_REPOSITORY" && exit 0; sleep 20; done
+          exit 1
